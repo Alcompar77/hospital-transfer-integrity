@@ -1,4 +1,4 @@
-"""Tenant workspace: upload, list, delete transfers and public OTP download."""
+"""Tenant workspace: upload, list, delete transfers, integrity checks, and public OTP download."""
 
 import os
 import secrets
@@ -23,7 +23,10 @@ from app import database
 from app.auth.middleware import get_current_tenant_user
 from app.database import get_db, log_audit
 from app.email_utils import send_transfer_email
-from app.integrity_client import register_baseline_for_file
+from app.integrity_client import (
+    register_baseline_for_file,
+    verify_file_against_baseline,
+)
 from app.metrics.prometheus import TENANT_QUOTA_REMAINING, TENANT_REQUESTS
 from app.storage_paths import assert_under_root, safe_join
 
@@ -71,7 +74,8 @@ def get_documents(
         cur.execute(
             """
             SELECT id::text, tenant_id, sender_email AS sender, recipient_email AS recipient,
-                   file_name AS title, file_size_bytes, otp_verified, expires_at, created_at
+                   file_name AS title, file_size_bytes, otp_verified,
+                   integrity_baseline_id, integrity_status, expires_at, created_at
             FROM transfers
             WHERE tenant_id = %s
             ORDER BY created_at DESC
@@ -104,10 +108,9 @@ async def upload_and_send_file(
     conn=Depends(get_db),
 ):
     """
-    Store a file under the authoritative tenant VM storage_root (from ``vms``).
-
-    If ``recipient`` is set, generate an OTP, email the download link, and
-    count the transfer against the tenant quota (quota = number of files).
+    Store a file under the authoritative tenant VM storage_root (from ``vms``),
+    register an IVS baseline (soft-failing to 'degraded' if IVS is unreachable),
+    and optionally email an OTP download link.
     """
     tenant_id = current_user.get("tenant_id")
     sender_email = current_user.get("sub")
@@ -168,13 +171,24 @@ async def upload_and_send_file(
     otp_code = f"{secrets.randbelow(1000000):06d}" if recipient_val else None
     expires_at = datetime.utcnow() + timedelta(hours=24)
 
+    integrity = register_baseline_for_file(
+        tenant_id=tenant_id,
+        transfer_id=transfer_id,
+        filename=safe_filename,
+        content=file_bytes,
+        media_type=file.content_type or "application/octet-stream",
+    )
+    baseline_id = integrity.get("baseline_id")
+    integrity_status = integrity.get("status", "degraded")
+
     with conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO transfers
                 (id, tenant_id, sender_email, recipient_email, file_name,
-                 file_path, file_size_bytes, otp_code, expires_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 file_path, file_size_bytes, otp_code, integrity_baseline_id,
+                 integrity_status, expires_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 transfer_id,
@@ -185,20 +199,25 @@ async def upload_and_send_file(
                 file_path,
                 file_size,
                 otp_code,
+                baseline_id,
+                integrity_status,
                 expires_at,
             ),
         )
     conn.commit()
 
-    # Soft call into Alessa's IVS (echo stub until her service is ready).
-    integrity = register_baseline_for_file(
-        tenant_id=tenant_id,
-        transfer_id=transfer_id,
-        filename=safe_filename,
-        content=file_bytes,
-        media_type=file.content_type or "application/octet-stream",
-    )
-    if integrity:
+    if integrity_status == "degraded":
+        reason = integrity.get("reason", "IVS unavailable")
+        log_audit(
+            conn,
+            tenant_id,
+            sender_email,
+            "INTEGRITY_BASELINE_DEGRADED",
+            safe_filename,
+            client_ip,
+            f"transfer={transfer_id} reason={reason}",
+        )
+    elif integrity_status == "registered":
         log_audit(
             conn,
             tenant_id,
@@ -206,7 +225,7 @@ async def upload_and_send_file(
             "INTEGRITY_BASELINE",
             safe_filename,
             client_ip,
-            f"baseline={integrity.get('baseline_id')} status={integrity.get('status')}",
+            f"baseline={baseline_id} status={integrity_status}",
         )
 
     download_url = f"{FRONTEND_TRANSFER_URL}/download/{transfer_id}"
@@ -244,8 +263,100 @@ async def upload_and_send_file(
     return {
         "status": "OK",
         "transfer_id": transfer_id,
+        "integrity_baseline_id": baseline_id,
+        "integrity_status": integrity_status,
         "download_url": download_url if recipient_val else None,
         "message": msg_out,
+    }
+
+
+@router.post("/doc/{transfer_id}/verify-integrity")
+def verify_transfer_integrity(
+    transfer_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_tenant_user),
+    conn=Depends(get_db),
+):
+    """Recompute SHA-256 on the owning tenant's stored file and verify against the IVS baseline."""
+    tenant_id = current_user.get("tenant_id")
+    user_email = current_user.get("sub")
+    client_ip = request.client.host if request.client else None
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id::text, tenant_id, file_name, file_path,
+                   integrity_baseline_id, integrity_status
+            FROM transfers
+            WHERE id = %s::uuid AND tenant_id = %s
+            """,
+            (transfer_id, tenant_id),
+        )
+        transfer = cur.fetchone()
+
+        cur.execute(
+            "SELECT vm_storage_path FROM tenants WHERE tenant_id = %s",
+            (tenant_id,),
+        )
+        tenant = cur.fetchone()
+
+    if not transfer:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Transfer not found or does not belong to this tenant.",
+        )
+
+    baseline_id = transfer["integrity_baseline_id"]
+    if not baseline_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Transfer has no registered integrity baseline to verify against.",
+        )
+
+    tenant_root = _resolve_tenant_root(
+        tenant_id, tenant["vm_storage_path"] if tenant else None
+    )
+    try:
+        safe_file_path = assert_under_root(tenant_root, transfer["file_path"])
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Stored file path escapes tenant storage root.",
+        ) from exc
+
+    if not os.path.exists(safe_file_path):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Physical file no longer exists on the VM.",
+        )
+
+    with open(safe_file_path, "rb") as fh:
+        current_bytes = fh.read()
+
+    verification = verify_file_against_baseline(
+        tenant_id=tenant_id,
+        transfer_id=transfer_id,
+        baseline_id=baseline_id,
+        content=current_bytes,
+    )
+    verdict = verification.get("verdict", "unknown")
+
+    log_audit(
+        conn,
+        tenant_id,
+        user_email,
+        "INTEGRITY_VERIFICATION",
+        transfer["file_name"],
+        client_ip,
+        f"transfer={transfer_id} baseline={baseline_id} verdict={verdict}",
+    )
+
+    return {
+        "status": "OK",
+        "transfer_id": transfer_id,
+        "integrity_baseline_id": baseline_id,
+        "verdict": verdict,
+        "verification": verification,
     }
 
 
