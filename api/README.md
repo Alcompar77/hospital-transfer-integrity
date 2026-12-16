@@ -38,10 +38,10 @@ Expect many `xfail` rows for M2–M5. M0/M1 must stay green.
 
 Baseline and verifications are stored in SQLite, so they survive a process restart. 
 
-- Default database file: `ivs.db`in the working directory
-- Override the path with `IVS_DB_PATH``
+- Default database file: `ivs.db` in the working directory (A1 follow-up: move to `api/data/ivs.sqlite3`)
+- Override the path with `IVS_DB_PATH`
 
-To wipe the store, stop the serviece and delete the file with `rm -f ivs.db`; it is recreated empty on the next start. 
+To wipe the store, stop the service and delete the file with `rm -f ivs.db`; it is recreated empty on the next start.
 
 ## Authorship
 
