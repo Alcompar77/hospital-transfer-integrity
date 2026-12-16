@@ -139,8 +139,9 @@ async def upload_and_send_file(
     conn=Depends(get_db),
 ):
     """
-    Store a file under the tenant VM path, register an IVS baseline (soft-failing
-    to 'degraded' if IVS is unreachable), and optionally email an OTP download link.
+    Store a file under the authoritative tenant VM storage_root (from ``vms``),
+    register an IVS baseline (soft-failing to 'degraded' if IVS is unreachable),
+    and optionally email an OTP download link.
     """
     tenant_id = current_user.get("tenant_id")
     sender_email = current_user.get("sub")
@@ -148,7 +149,12 @@ async def upload_and_send_file(
 
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT quota_limit, vm_storage_path FROM tenants WHERE tenant_id = %s",
+            """
+            SELECT t.quota_limit, COALESCE(v.storage_root, t.vm_storage_path) AS storage_root
+            FROM tenants t
+            LEFT JOIN vms v ON t.tenant_id = v.tenant_id
+            WHERE t.tenant_id = %s
+            """,
             (tenant_id,),
         )
         tenant = cur.fetchone()
@@ -156,7 +162,7 @@ async def upload_and_send_file(
             raise HTTPException(status_code=404, detail="Tenant not found")
 
         quota_limit = tenant["quota_limit"]
-        vm_path = _resolve_tenant_root(tenant_id, tenant["vm_storage_path"])
+        vm_path = _resolve_tenant_root(tenant_id, tenant["storage_root"])
 
         cur.execute(
             "SELECT COUNT(*)::int AS total FROM transfers WHERE tenant_id = %s",

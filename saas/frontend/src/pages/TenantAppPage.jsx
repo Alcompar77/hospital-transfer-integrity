@@ -1,10 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { getDocuments, uploadFile, deleteDocument, verifyDocumentIntegrity } from '../api/client';
+import {
+  getDocuments,
+  uploadFile,
+  deleteDocument,
+  verifyDocumentIntegrity,
+  getTenantUsers,
+  inviteTenantUser,
+} from '../api/client';
 
 export default function TenantAppPage({ auth, onLogout }) {
   const [docs, setDocs] = useState([]);
   const [quotaRemaining, setQuotaRemaining] = useState(null);
   const [currentUserEmail, setCurrentUserEmail] = useState(auth?.sub || auth?.email || '');
+
+  const [teamUsers, setTeamUsers] = useState([]);
+  const [maxAccounts, setMaxAccounts] = useState(null);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteName, setInviteName] = useState('');
+  const [invitePassword, setInvitePassword] = useState('');
+  const [isInviting, setIsInviting] = useState(false);
 
   const [docTitle, setDocTitle] = useState('');
   const [isSendMode, setIsSendMode] = useState(true);
@@ -29,8 +43,19 @@ export default function TenantAppPage({ auth, onLogout }) {
     }
   };
 
+  const handleFetchTeam = async () => {
+    try {
+      const res = await getTenantUsers(auth.access_token);
+      setTeamUsers(res.users || []);
+      setMaxAccounts(res.max_accounts ?? null);
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
   useEffect(() => {
     handleFetchDocs();
+    handleFetchTeam();
   }, [auth]);
 
   const handleSaveOrSend = async (e) => {
@@ -48,8 +73,8 @@ export default function TenantAppPage({ auth, onLogout }) {
     try {
       const recipientToUse = isSendMode ? recipient.trim() : null;
       const res = await uploadFile(auth.access_token, docFile, docTitle, recipientToUse);
-      const baselineNote = res.baseline_id
-        ? ` (Baseline IVS: ${res.baseline_id})`
+      const baselineNote = res.integrity_baseline_id
+        ? ` (Baseline IVS: ${res.integrity_baseline_id})`
         : ` (Integridad: ${res.integrity_status || 'degraded'})`;
       setStatusMsg(`${res.message}${baselineNote}`);
       if (res.download_url) {
@@ -74,15 +99,51 @@ export default function TenantAppPage({ auth, onLogout }) {
     try {
       const res = await verifyDocumentIntegrity(auth.access_token, docId);
       if (res.verdict === 'altered' || res.verdict === 'encrypted_or_unreadable') {
-        setErrorMsg(`ALERTA DE INTEGRIDAD en "${title}": veredicto = ${res.verdict} (Baseline ${res.baseline_id})`);
+        setErrorMsg(`ALERTA DE INTEGRIDAD en "${title}": veredicto = ${res.verdict} (Baseline ${res.integrity_baseline_id})`);
       } else {
-        setStatusMsg(`Verificación IVS para "${title}": veredicto = ${res.verdict} (Baseline ${res.baseline_id})`);
+        setStatusMsg(`Verificación IVS para "${title}": veredicto = ${res.verdict} (Baseline ${res.integrity_baseline_id})`);
       }
       handleFetchDocs();
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
       setVerifyingId(null);
+    }
+  };
+
+  const handleInviteColleague = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setStatusMsg('');
+    setGeneratedUrl('');
+
+    if (!inviteEmail.trim()) {
+      setErrorMsg('Introduce el email del compañero a invitar.');
+      return;
+    }
+
+    setIsInviting(true);
+    try {
+      const payload = {
+        email: inviteEmail.trim(),
+        name: inviteName.trim() || null,
+        password: invitePassword.trim() || null,
+      };
+      const res = await inviteTenantUser(auth.access_token, payload);
+      const genPass = res?.user?.generated_password;
+      setStatusMsg(
+        genPass
+          ? `${res.message} Contraseña temporal asignada: ${genPass}`
+          : res.message
+      );
+      setInviteEmail('');
+      setInviteName('');
+      setInvitePassword('');
+      handleFetchTeam();
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setIsInviting(false);
     }
   };
 
@@ -119,6 +180,8 @@ export default function TenantAppPage({ auth, onLogout }) {
     }
     return 'bg-amber-50 text-amber-700 border-amber-200';
   };
+
+  const accountsFull = maxAccounts !== null && teamUsers.length >= maxAccounts;
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900 font-sans antialiased py-8 px-4 sm:px-6 lg:px-8">
@@ -274,7 +337,7 @@ export default function TenantAppPage({ auth, onLogout }) {
                         </span>
                       )}
                       <span className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded border ${getIntegrityBadgeStyle(d.integrity_status)}`}>
-                        IVS: {d.integrity_status || 'pending'}{d.baseline_id ? ` (${d.baseline_id})` : ''}
+                        IVS: {d.integrity_status || 'pending'}{d.integrity_baseline_id ? ` (${d.integrity_baseline_id})` : ''}
                       </span>
                     </div>
                     <p className="text-xs text-gray-600 mt-1">
@@ -284,8 +347,8 @@ export default function TenantAppPage({ auth, onLogout }) {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleVerifyIntegrity(d.id, d.title)}
-                      disabled={verifyingId === d.id || !d.baseline_id}
-                      title={!d.baseline_id ? 'Sin baseline registrada (modo degradado)' : 'Verificar integridad contra baseline IVS'}
+                      disabled={verifyingId === d.id || !d.integrity_baseline_id}
+                      title={!d.integrity_baseline_id ? 'Sin baseline registrada (modo degradado)' : 'Verificar integridad contra baseline IVS'}
                       className="bg-sky-50 hover:bg-sky-100 disabled:opacity-50 text-sky-700 border border-sky-200 text-xs font-medium px-3 py-1.5 rounded-lg transition"
                     >
                       {verifyingId === d.id ? 'Verificando...' : 'Verificar integridad'}
@@ -301,6 +364,77 @@ export default function TenantAppPage({ auth, onLogout }) {
               ))}
             </ul>
           )}
+        </section>
+
+        <section className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6 space-y-5">
+          <div className="flex flex-wrap justify-between items-center gap-3 border-b border-gray-200 pb-4">
+            <div>
+              <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider">
+                Equipo de la Organización (Cuentas en MV)
+              </h2>
+              <p className="text-xs text-gray-600 mt-0.5">
+                Cuentas activas:{' '}
+                <strong className={accountsFull ? 'text-red-700' : 'text-teal-700'}>
+                  {teamUsers.length} / {maxAccounts !== null ? maxAccounts : '...'}
+                </strong>
+              </p>
+            </div>
+            <button
+              onClick={handleFetchTeam}
+              className="bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 font-medium px-3 py-1.5 rounded-xl text-xs transition"
+            >
+              Actualizar equipo
+            </button>
+          </div>
+
+          <ul className="divide-y divide-gray-100">
+            {teamUsers.map((u) => (
+              <li key={u.id} className="py-2.5 flex justify-between items-center text-xs">
+                <div>
+                  <span className="font-semibold text-gray-900">{u.name || u.email}</span>
+                  <span className="ml-2 font-mono text-gray-600">{u.email}</span>
+                </div>
+                <span className="text-[10px] font-mono uppercase bg-gray-100 text-gray-700 border border-gray-200 px-2 py-0.5 rounded">
+                  {u.role}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <form onSubmit={handleInviteColleague} className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2">
+            <input
+              type="email"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="companero@hospital.org"
+              required
+              disabled={accountsFull || isInviting}
+              className="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-xs focus:ring-1 focus:ring-teal-600 focus:outline-none disabled:opacity-50"
+            />
+            <input
+              type="text"
+              value={inviteName}
+              onChange={(e) => setInviteName(e.target.value)}
+              placeholder="Nombre (opcional)"
+              disabled={accountsFull || isInviting}
+              className="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-xs focus:ring-1 focus:ring-teal-600 focus:outline-none disabled:opacity-50"
+            />
+            <input
+              type="password"
+              value={invitePassword}
+              onChange={(e) => setInvitePassword(e.target.value)}
+              placeholder="Contraseña (opcional)"
+              disabled={accountsFull || isInviting}
+              className="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-xs focus:ring-1 focus:ring-teal-600 focus:outline-none disabled:opacity-50"
+            />
+            <button
+              type="submit"
+              disabled={accountsFull || isInviting}
+              className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold py-2 px-4 rounded-xl text-xs transition"
+            >
+              {accountsFull ? 'Límite alcanzado' : isInviting ? 'Invitando...' : 'Invitar compañero'}
+            </button>
+          </form>
         </section>
 
       </div>
