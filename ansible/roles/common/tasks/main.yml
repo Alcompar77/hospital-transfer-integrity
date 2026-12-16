@@ -1,0 +1,15 @@
+---
+- name: Ensure evidence directory exists
+  ansible.builtin.file:
+    path: "{{ evidence_dir | default('/var/lib/tfg-evidence') }}"
+    state: directory
+    mode: "0750"
+
+- name: Record playbook git hint locally (operator machine should also log SHA)
+  ansible.builtin.copy:
+    dest: "{{ evidence_dir | default('/var/lib/tfg-evidence') }}/README.evidence"
+    mode: "0640"
+    content: |
+      Place Ansible run logs and non-secret artefacts here.
+      Always record: git rev-parse HEAD, inventory host, UTC timestamp.
+      Never store live secrets or Bitwarden master credentials.

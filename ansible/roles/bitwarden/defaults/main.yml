@@ -1,0 +1,4 @@
+---
+bitwarden_namespace: security-ops
+# OPEN POINT: image choice (bitwarden vs vaultwarden), ingress, TLS, SSO.
+bitwarden_image: vaultwarden/server:latest

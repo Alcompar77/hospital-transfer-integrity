@@ -1,0 +1,4 @@
+---
+evidence_dir: /var/lib/tfg-evidence
+security_ops_namespace: security-ops
+k8s_manifest_root: "{{ playbook_dir }}/../../k8s"

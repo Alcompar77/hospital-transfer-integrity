@@ -1,0 +1,4 @@
+---
+backup_staging_dir: "{{ evidence_dir | default('/var/lib/tfg-evidence') }}/backups/staging"
+# OPEN POINT: retention days, offsite target, encryption command — student fills.
+backup_retention_days: 7

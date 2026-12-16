@@ -1,0 +1,12 @@
+---
+# Alessa scaffold. Full production vault is out of scope.
+- name: Apply Bitwarden / vault stubs
+  ansible.builtin.command:
+    cmd: kubectl apply -f "{{ k8s_manifest_root }}/bitwarden/"
+  changed_when: true
+
+- name: Operator note — open points
+  ansible.builtin.debug:
+    msg: >-
+      Complete docs/project/BITWARDEN_PROPOSAL.md open points before claiming
+      secret rotation is done. Never store master passwords in git or evidence.

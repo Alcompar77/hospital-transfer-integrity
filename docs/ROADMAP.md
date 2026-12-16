@@ -38,6 +38,8 @@ Issues are intentionally ambitious; cut scope only with tutor ACK.
 
 **Alessa:** M2 signatures (e.g. Ed25519); M3 synthetic EHR + imaging + attack harness; first metrics table; SIEM-shaped event draft.
 
+**Security-ops (both, in-VM Kubernetes + Ansible):** Uptime Kuma, Suricata, AIDE, Grafana+Loki; didactic backup playbook with formal open points; Bitwarden scaffold for Alessa (secret rotation proposal). Planning: [`project/SECURITY_OPS.md`](project/SECURITY_OPS.md), [`project/BITWARDEN_PROPOSAL.md`](project/BITWARDEN_PROPOSAL.md). Paste-ready issue drafts: [`project/ISSUE_DRAFTS_SECURITY.md`](project/ISSUE_DRAFTS_SECURITY.md).
+
 ## Complete (due 2027-05-31)
 
 **Daniel:** Host routing solid; storage abstraction toward real Linux VM (or honest documented limit); full security hardening; polished demo.

@@ -1,0 +1,33 @@
+---
+# Didactic skeleton only. See SECURITY_OPS.md open points 1–10.
+- name: Create backup staging directory
+  ansible.builtin.file:
+    path: "{{ backup_staging_dir }}"
+    state: directory
+    mode: "0750"
+
+- name: Placeholder — copy a non-secret marker into staging
+  ansible.builtin.copy:
+    dest: "{{ backup_staging_dir }}/BACKUP_OPEN_POINTS.txt"
+    mode: "0640"
+    content: |
+      This marker proves the backup role ran.
+      It is NOT a sufficient backup of Postgres, IVS SQLite, or tenant files.
+
+      Mandatory open points (answer in writing):
+      1. Integrity of backups
+      2. Durability
+      3. Retention
+      4. Encryption at rest and in transit
+      5. Verified restore
+      6. Offsite / second site
+      7. Checksums / hashes / AIDE interaction
+      8. RPO and RTO
+      9. Restore test cadence
+      10. Scope (what is included / excluded)
+
+- name: Remind that real dump commands are student work
+  ansible.builtin.debug:
+    msg: >-
+      Extend this role with pg_dump / IVS DB copy / tenant tarball only after
+      documenting encryption and retention. Do not commit dump contents.
