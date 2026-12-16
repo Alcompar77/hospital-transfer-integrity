@@ -67,8 +67,9 @@ jobs:
 
       - name: Publish spec report to job summary
         if: always()
+        working-directory: saas/backend
         run: |
           echo "## SaaS Spec Report" >> "$GITHUB_STEP_SUMMARY"
           echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          make -C saas test-spec-report PY=python >> "$GITHUB_STEP_SUMMARY"
+          python -m pytest -m acceptance -rxX -q >> "$GITHUB_STEP_SUMMARY" || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,5 @@
 """Tenant workspace: upload, list, delete transfers, integrity checks, and public OTP download."""
 
-import ntpath
 import os
 import secrets
 import uuid
@@ -29,6 +28,7 @@ from app.integrity_client import (
     verify_file_against_baseline,
 )
 from app.metrics.prometheus import TENANT_QUOTA_REMAINING, TENANT_REQUESTS
+from app.storage_paths import assert_under_root, safe_join
 
 router = APIRouter(prefix="/api/v1/app", tags=["Documents & Transfers"])
 
@@ -37,37 +37,6 @@ FRONTEND_TRANSFER_URL = os.getenv("FRONTEND_TRANSFER_URL", "http://app.saas.loca
 
 class OTPVerifyRequest(BaseModel):
     otp_code: str
-
-
-def assert_under_root(root: str, path: str) -> str:
-    """Resolve symlinks and verify ``path`` sits strictly inside ``root``."""
-    real_root = os.path.realpath(os.fspath(root))
-    real_target = os.path.realpath(os.fspath(path))
-    try:
-        common = os.path.commonpath([real_root, real_target])
-    except ValueError as exc:
-        raise ValueError(f"Path '{path}' is on a different drive than '{root}'") from exc
-    if common != real_root or real_target == real_root:
-        raise ValueError(f"Path '{path}' escapes storage root '{root}'")
-    return real_target
-
-
-def safe_join(root: str, name: str) -> str:
-    """Join a single untrusted filename onto ``root`` without allowing traversal."""
-    if not isinstance(name, str) or not name or not name.strip():
-        raise ValueError("Filename cannot be empty")
-    if "\x00" in name or len(name.encode("utf-8")) > 255:
-        raise ValueError("Invalid filename length or null byte")
-    if (
-        os.path.isabs(name)
-        or name.startswith(("/", "\\"))
-        or ntpath.splitdrive(name)[0]
-        or "/" in name
-        or "\\" in name
-        or name in (".", "..")
-    ):
-        raise ValueError(f"Unsafe filename '{name}'")
-    return assert_under_root(root, os.path.join(os.fspath(root), name))
 
 
 def _get_storage_base_path() -> str:
@@ -181,6 +150,7 @@ async def upload_and_send_file(
     raw_name = title.strip() if title and title.strip() else (file.filename or "")
     transfer_id = str(uuid.uuid4())
     try:
+        # Validate both the logical filename and the final UUID-prefixed target path
         safe_join(vm_path, raw_name)
         safe_filename = raw_name
         stored_filename = f"{transfer_id}_{safe_filename}"
