@@ -34,6 +34,15 @@ curl -s http://localhost:8090/v1/health
 
 Expect many `xfail` rows for M2–M5. M0/M1 must stay green.
 
+## Durable store
+
+Baseline and verifications are stored in SQLite, so they survive a process restart. 
+
+- Default database file: `ivs.db`in the working directory
+- Override the path with `IVS_DB_PATH``
+
+To wipe the store, stop the serviece and delete the file with `rm -f ivs.db`; it is recreated empty on the next start. 
+
 ## Authorship
 
 Student TFG: Alessa Renata Comparini Ceroni.  

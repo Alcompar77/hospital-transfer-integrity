@@ -62,6 +62,10 @@ local_settings.py
 db.sqlite3
 db.sqlite3-journal
 
+# IVS durable store
+ivs.db
+*.db-journal
+
 # Flask stuff:
 instance/
 .webassets-cache
