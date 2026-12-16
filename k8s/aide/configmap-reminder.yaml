@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aide-reminder
+  namespace: security-ops
+data:
+  NOTE: |
+    Run AIDE on the VM host via Ansible role `aide`.
+    Archive a redacted aide --check report under docs/evidence/.
+    Coordinate paths with the backup staging directory (open points).

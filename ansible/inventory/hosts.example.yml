@@ -1,0 +1,12 @@
+# Copy to hosts.yml (gitignored locally). Example only.
+all:
+  children:
+    lab_vms:
+      hosts:
+        student-lab-01:
+          ansible_host: 192.0.2.10
+          ansible_user: student
+          k8s_context: default
+      vars:
+        security_ops_namespace: security-ops
+        evidence_dir: /var/lib/tfg-evidence
