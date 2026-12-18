@@ -10,7 +10,7 @@ RUN useradd -u 10001 -m ivs \
     && mkdir -p /data \
     && chown -R ivs:ivs /data
 
-ENV IVS_DB_PATH=/data/ivs.db
+ENV IVS_DB_PATH=/data/ivs.sqlite3
 VOLUME ["/data"]
 
 EXPOSE 8090
