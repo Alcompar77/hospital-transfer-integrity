@@ -35,10 +35,8 @@ hospital-transfer-integrity/
   docs/
     architecture/       # BOUNDARY (authoritative)
     contract/           # OpenAPI + CONTRACT (single weld)
-    project/            # scopes, issues, security-ops planning
+    project/            # scopes, issues
     ROADMAP.md
-  ansible/              # lab security-ops stubs (Depth)
-  k8s/                  # lab manifests (Depth)
   CONTRIBUTING.md
   Makefile
 ```
@@ -59,10 +57,9 @@ From repo root: `make test-api` (and `make test-saas` when the SaaS toolchain is
 
 | Area | State |
 |------|--------|
-| `saas/` | MVP path guards, IVS client, and tenant invites are on `main`; remaining acceptance xfails are Depth (credits, routing, password hashing, …) |
+| `saas/` | MVP path guards, IVS client, and tenant invites are on `main`; later xfails (credits, routing, password hashing, …) are post-MVP |
 | `api/` | M0/M1 live; durable SQLite store landed partially (follow-ups on immutability/schema/WAL); container hardening (A2) and API CI still open |
 | Joint | Contract `0.1.0` and `docker-compose.joint.yml` exist; `make demo-mvp` (J1) is the December gate and is not green yet |
-| Security-ops | `ansible/` + `k8s/` are lab scaffolds with open points — not a substitute for MVP |
 
 ## Authorship
 

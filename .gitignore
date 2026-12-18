@@ -5,7 +5,6 @@
 *.pem
 *.key
 *.crt
-ansible/inventory/hosts.yml
 docs/evidence/
 
 # Python

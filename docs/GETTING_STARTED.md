@@ -7,7 +7,6 @@ Fork it, clone **your** fork, open PRs to `main`.
 2. Read the MVP section of [`project/ISSUES.md`](project/ISSUES.md): it is the binding checklist until 2026-12-31.
 3. Comment `ACK` on issue **B0**, adding in five lines max what crosses the boundary, what does not, and what the SaaS does when the IVS does not answer.  
 4. Work only in your package (`saas/` or `api/`) unless the issue is `track:joint`.
-5. After MVP items for your track are on track, read [`project/SECURITY_OPS.md`](project/SECURITY_OPS.md) (Kubernetes + Ansible security-ops). Alessa also reads [`project/BITWARDEN_PROPOSAL.md`](project/BITWARDEN_PROPOSAL.md).
 
 ## Alessa (`api/`)
 

@@ -29,7 +29,6 @@ This file is the **checklist against which the TFG is judged**. If it is not her
 | **A3** M2 signatures | Depth | e.g. Ed25519 on baseline | Clear every `TODO(m2)` / xfail in `test_m2_signatures.py` |
 | **A4** M3 EHR + imaging + attack harness | Depth | Synthetic corpora + flip/encrypt/insider | Clear every `TODO(m3)` in `test_m3_ehr_dicom_attacks.py` |
 | **A5** First metrics on corpus | Depth | Detection rates / timing table | Partial metrics usable before full M4; align with A6 |
-| **S3 / S4** Bitwarden scaffold + backup open points | Depth | Secret rotation proposal; joint backup | [`BITWARDEN_PROPOSAL.md`](BITWARDEN_PROPOSAL.md), [`SECURITY_OPS.md`](SECURITY_OPS.md) |
 | **A6** M4 SIEM export + regulatory note | Complete | SIEM-shaped event + `docs/regulatory.md` | Clear every `TODO(m4)` in `test_m4_metrics_siem.py` |
 | **A7** Insider modification secondary case | Complete | Unauthorised staff edit scenario | Documented case + tests; may overlap M3 insider xfail |
 | **B0 / J1 / J2 / J3 / J4** | with Daniel | Boundary, joint demo, evaluation pack | Shared issues; J1 = `make demo-mvp`, tutor gate 2026-12-30 |

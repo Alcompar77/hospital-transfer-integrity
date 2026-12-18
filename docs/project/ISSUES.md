@@ -293,15 +293,6 @@ Apply to every MVP PR. A PR that breaks any of them is returned without reviewin
 
 ## Milestone: Depth (due 2027-02-28)
 
-### Security-ops track (S0–S4) — planning reference
-
-Binding narrative: [`SECURITY_OPS.md`](SECURITY_OPS.md). Bitwarden (Alessa):
-[`BITWARDEN_PROPOSAL.md`](BITWARDEN_PROPOSAL.md). Paste-ready issue texts for the
-tutor: [`ISSUE_DRAFTS_SECURITY.md`](ISSUE_DRAFTS_SECURITY.md).
-
-Scaffold in-tree: `ansible/`, `k8s/`. Compose Grafana/Loki/Kuma under `saas/`
-remains for product demos; Depth requires in-VM Kubernetes deploy via Ansible.
-
 ### D4: Credit ledger, debit on upload and download (PR4)
 
 Assignee: Daniel. Labels: `track:saas`, `ambitious`.

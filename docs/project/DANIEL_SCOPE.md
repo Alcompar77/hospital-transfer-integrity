@@ -33,7 +33,6 @@ This file is the **checklist against which the TFG is judged**. If it is not her
 | **D4** Credit ledger | Depth | R03 ledger, R12–R15 | `test_credits.py` xfails green |
 | **D5** Host routing | Depth | R10 | `test_routing.py` Host xfails green |
 | **D6** Security hardening | Depth | R02 HMAC, R11 attempts, R17–R20, OTP hash/single-use/Host bind | matching xfails in `test_tenancy_model`, `test_otp_download`, `test_routing` |
-| **S1–S2 / S4** Security-ops (Kuma, Grafana/Loki, Suricata, AIDE, backup open points) | Depth | In-VM Kubernetes + Ansible | Criteria in [`SECURITY_OPS.md`](SECURITY_OPS.md); drafts in [`ISSUE_DRAFTS_SECURITY.md`](ISSUE_DRAFTS_SECURITY.md) |
 | **D7** Real Linux VM or documented limit | Complete | R24 | `app.storage` + VM xfails green **or** written limit in README |
 | **D8** Demo polish + security pass | Complete | R16 stretch metrics optional | Demo script + checklist below |
 | **B0 / J1 / J3 / J4** | with Alessa | Boundary + joint demo | Shared issues; J1 = `make demo-mvp`, tutor gate 2026-12-30 |

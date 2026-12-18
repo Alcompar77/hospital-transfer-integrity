@@ -1,7 +1,0 @@
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: security-ops
-  labels:
-    app.kubernetes.io/part-of: hospital-transfer-integrity
-    tfg.track: security-ops
