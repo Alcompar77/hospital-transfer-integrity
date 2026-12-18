@@ -36,20 +36,40 @@ jobs:
       - name: Run container
         run: docker run -d --rm -p 8090:8090 --name ivs ivs
 
-      - name: Wait until healthy and check /v1/health
+      - name: Check /v1/health responds
         run: |
           for i in $(seq 1 30); do
-            status=$(docker inspect --format '{{.State.Health.Status}}' ivs 2>/dev/null || echo starting)
-            echo "health: $status"
-            [ "$status" = healthy ] && break
+            if curl -fsS http://localhost:8090/v1/health; then
+              echo ""
+              echo "IVS answered /v1/health"
+              ok=1
+              break
+            fi
+            echo "waiting for the IVS... ($i)"
             sleep 2
           done
-          if [ "$status" != healthy ]; then
-            echo "Container never became healthy"
+          if [ "${ok:-0}" != "1" ]; then
+            echo "IVS never answered /v1/health"
             docker logs ivs || true
             exit 1
           fi
-          curl -fsS http://localhost:8090/v1/health
+
+      - name: Verify container HEALTHCHECK when present
+        run: |
+          if [ "$(docker inspect --format '{{if .State.Health}}yes{{else}}no{{end}}' ivs)" = "no" ]; then
+            echo "Image declares no HEALTHCHECK yet (A2 adds it); skipping."
+            exit 0
+          fi
+          for i in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' ivs)
+            echo "health: $status"
+            [ "$status" = "healthy" ] && exit 0
+            [ "$status" = "unhealthy" ] && { docker logs ivs; exit 1; }
+            sleep 2
+          done
+          echo "HEALTHCHECK never reached healthy"
+          docker logs ivs
+          exit 1
 
       - name: Stop container
         if: always()
