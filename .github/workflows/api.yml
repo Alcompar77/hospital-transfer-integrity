@@ -1,0 +1,56 @@
+name: api
+
+on:
+  push:
+    paths:
+      - "api/**"
+      - "docs/contract/**"
+      - ".github/workflows/api.yml"
+  pull_request:
+    paths:
+      - "api/**"
+      - "docs/contract/**"
+      - ".github/workflows/api.yml"
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: api
+        run: make install
+
+      - name: Run tests
+        working-directory: api
+        run: make test
+
+      - name: Build image
+        run: docker build -t ivs ./api
+
+      - name: Run container
+        run: docker run -d --rm -p 8090:8090 --name ivs ivs
+
+      - name: Wait until healthy and check /v1/health
+        run: |
+          for i in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' ivs 2>/dev/null || echo starting)
+            echo "health: $status"
+            [ "$status" = healthy ] && break
+            sleep 2
+          done
+          if [ "$status" != healthy ]; then
+            echo "Container never became healthy"
+            docker logs ivs || true
+            exit 1
+          fi
+          curl -fsS http://localhost:8090/v1/health
+
+      - name: Stop container
+        if: always()
+        run: docker stop ivs || true
