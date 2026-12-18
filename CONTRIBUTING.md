@@ -12,6 +12,10 @@ Canonical repo: `cesar-andress/hospital-transfer-integrity` (public).
 
 Do not put local agent/IDE policy into tracked files. Do not weaken git hooks with `--no-verify`.
 
+## Collaboration and peer review
+
+Helping each other is expected: contract questions, Docker, joint demo script, and reviewing each other’s PRs with comments. Each student still owns their package (`saas/` or `api/`). Do not rewrite the other person’s core code; joint changes stay on the boundary, compose wiring, and shared docs/scripts. Closing the MVP also requires a live (or screen-shared) demo to the tutor, not only merged PRs.
+
 ## Layout
 
 ```text

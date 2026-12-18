@@ -31,6 +31,13 @@ Issues are intentionally ambitious; cut scope only with tutor ACK.
 
 - B0 ACK with explanation (2026-12-04).
 - J1 `make demo-mvp`: upload, baseline, IVS restart, verify `intact`, one-byte change, verify `altered`, cross-tenant refusal, degraded upload with IVS down (2026-12-24).
+- **Tutor demo:** the MVP is not closed by merging PRs alone. Both students must show the tutor a live (or screen-shared) demo of the joint path.
+
+**Collaboration.** Peer help and peer review of PRs are welcome (contract questions, Docker, demo script). Each student remains owner of their package: do not rewrite the other’s core code. Joint work stays on the boundary, compose wiring, and `make demo-mvp`.
+
+## After MVP — January 2027 (lab VPS)
+
+Once the MVP gate is green, the tutor provides a shared **VPS** so the joint stack can run outside laptops: real network, persistence, and deploy practice. Scope for January is to bring the existing MVP (SaaS + IVS + joint compose) up on that host and document how to reach it. Feature Depth work continues in parallel under the February milestone; the VPS is for putting what already works live, not for a new product track.
 
 ## Depth (due 2027-02-28)
 
